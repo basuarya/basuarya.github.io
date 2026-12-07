@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-06T13:43:23.837898+00:00",
+  "last_updated": "2026-12-07T15:46:24.058194+00:00",
   "author": "Aryabrata Basu",
   "semantic_scholar_id": "3227042",
   "source_profile_url": "https://scholar.google.com/citations?user=ZOgedfAAAAAJ&hl=en",
@@ -17,12 +17,12 @@
     {
       "title": "Quantum-Like Spatial Decision Dynamics: A Falsifiable Model of Cue-Order Effects in Immersive Navigation with Implications for Human-Quantum Computer Interaction",
       "year": 2026,
-      "venue": "",
+      "venue": "arXiv.org",
       "authors": [
         "Aryabrata Basu"
       ],
       "citations": 0,
-      "doi_url": "",
+      "doi_url": "https://doi.org/10.48550/arXiv.2610.07336",
       "pdf_url": "",
       "pub_type": "Journal",
       "abstract": "The sequence in which a person encounters spatial evidence can change a later choice, yet an order effect alone does not identify a quantum-like cognitive structure. We introduce Quantum-Like Spatial Decision Dynamics (QSDD), a falsifiable state-space account of embodied decision making in which cue exposures are completely positive trace-preserving maps, intermediate judgments are quantum instrum"
