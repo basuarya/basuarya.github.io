@@ -17,7 +17,7 @@ link-citations: true
 
 The Spatiotemporality research group has received new funding from the National Science Foundation's Office of Advanced Cyberinfrastructure for **Conference: RISE-SI: Trustworthy SI Infrastructure for EPSCoR Jurisdictions: Secure, Reproducible, GPU-Accelerated Scientific Discovery**. Dr. Aryabrata Basu is a co-principal investigator on the award.
 
-Award No. 2644812 provides $188,927 in total funding for a project focused on trustworthy, secure, reproducible, and GPU-accelerated scientific infrastructure for EPSCoR jurisdictions. The project runs from March 1, 2027, through February 28, 2030.
+[Award No. 2644812](https://www.nsf.gov/awardsearch/show-award?AWD_ID=2644812) provides $188,927 in total funding for a project focused on trustworthy, secure, reproducible, and GPU-accelerated scientific infrastructure for EPSCoR jurisdictions. The project runs from March 1, 2027, through February 28, 2030.
 :::
 
 ::: news-item
