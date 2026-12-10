@@ -23,10 +23,19 @@ jobs:
           python-version: "3.12"
 
       - name: Fetch publication data and metrics
+        id: fetch
+        continue-on-error: true
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: python3 fetch_publications.py
 
       - name: Commit refreshed cache
+        if: steps.fetch.outcome == 'success' || steps.fetch.outcome == 'failure'
         run: |
+          if ! cmp -s publications_cache.json docs/publications_cache.json; then
+            echo "::error::Publication caches differ; refusing to publish an incomplete update."
+            exit 1
+          fi
           if git diff --quiet -- publications_cache.json docs/publications_cache.json; then
             echo "Publication cache is already current."
             exit 0
@@ -36,3 +45,9 @@ jobs:
           git add publications_cache.json docs/publications_cache.json
           git commit -m "Refresh publication metrics"
           git push
+
+      - name: Report refresh failures
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "::error::One or more publication data sources could not be refreshed. The last successful data was preserved."
+          exit 1
