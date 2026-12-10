@@ -1,66 +1,108 @@
 import io
 import json
-import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
+
+import requests
 
 import fetch_publications as publications
 
 
-class ApifyTests(unittest.TestCase):
-    def test_extracts_all_time_metrics(self):
-        fetched_at = datetime.now(timezone.utc).isoformat()
-        response = [{"author_id": publications.SCHOLAR_AUTHOR_ID, "citations_all": 501,
-                     "h_index_all": 11, "i10_index_all": 11, "fetched_at": fetched_at}]
-        with patch.object(publications.urllib.request, "urlopen", return_value=io.BytesIO(json.dumps(response).encode())) as request:
-            result = publications.fetch_apify_scholar_stats("test-key")
-        self.assertEqual(result, {"citationCount": 501, "hIndex": 11, "i10Index": 11, "lastUpdated": fetched_at})
-        req = request.call_args.args[0]
-        self.assertIn("maxTotalChargeUsd=0.02", req.full_url)
-        self.assertNotIn("test-key", req.full_url)
-        self.assertEqual(req.get_header("Authorization"), "Bearer test-key")
-        self.assertEqual(json.loads(req.data)["author_ids"], [publications.SCHOLAR_AUTHOR_ID])
+class ScholarTests(unittest.TestCase):
+    def setUp(self):
+        self.timestamp = (datetime.now(timezone.utc) - timedelta(minutes=5)).replace(microsecond=0)
+        self.response = {
+            "search_metadata": {
+                "status": "Success",
+                "created_at": self.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC"),
+            },
+            "search_parameters": {
+                "engine": "google_scholar_author",
+                "author_id": publications.SCHOLAR_AUTHOR_ID,
+            },
+            "cited_by": {"table": [
+                {"citations": {"all": 1501, "since_2021": 800}},
+                {"h_index": {"all": 11, "since_2021": 8}},
+                {"i10_index": {"all": 12, "since_2021": 9}},
+            ]},
+        }
+        patcher = patch.dict(publications.os.environ, {"SERPAPI_API_KEY": "test-key"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
-    def test_rejects_missing_or_invalid_metrics(self):
-        valid = {"author_id": publications.SCHOLAR_AUTHOR_ID, "citations_all": 501,
-                 "h_index_all": 11, "i10_index_all": 11, "fetched_at": datetime.now(timezone.utc).isoformat()}
-        for response in (
-            [], [{**valid, "author_id": "wrong"}], [{**valid, "citations_all": -1}],
-            [{**valid, "citations_all": True}], [{**valid, "i10_index_all": None}],
-            [{**valid, "fetched_at": (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()}],
-            [{**valid, "fetched_at": "not-a-date"}],
-        ):
-            with self.subTest(response=response), patch.object(
-                publications.urllib.request, "urlopen",
-                return_value=io.BytesIO(json.dumps(response).encode()),
+    def test_extracts_six_metrics_and_reporting_period(self):
+        response = Mock(status_code=200)
+        response.json.return_value = self.response
+        with patch.object(publications.requests, "get", return_value=response) as request:
+            stats = publications.fetch_google_scholar_stats()
+        request.assert_called_once_with(
+            "https://serpapi.com/search.json",
+            params={"engine": "google_scholar_author", "author_id": publications.SCHOLAR_AUTHOR_ID,
+                    "hl": "en", "api_key": "test-key"},
+            timeout=60, allow_redirects=False,
+        )
+        self.assertEqual((stats["citationCount"], stats["hIndex"], stats["i10Index"]), (1501, 11, 12))
+        self.assertEqual(stats["recent"], {"citationCount": 800, "hIndex": 8, "i10Index": 9})
+        self.assertEqual(stats["recentPeriod"], "Since 2021")
+        self.assertEqual(datetime.fromisoformat(stats["lastUpdated"]), self.timestamp)
+
+    def test_rejects_invalid_or_incomplete_data(self):
+        cases = []
+        missing = deepcopy(self.response)
+        missing["cited_by"]["table"].pop()
+        cases.append(missing)
+        for value in (None, -1, True, "1501"):
+            invalid = deepcopy(self.response)
+            invalid["cited_by"]["table"][0]["citations"]["all"] = value
+            cases.append(invalid)
+        wrong_period = deepcopy(self.response)
+        wrong_period["cited_by"]["table"][1]["h_index"] = {"all": 11, "since_2022": 8}
+        cases.append(wrong_period)
+        wrong_author = deepcopy(self.response)
+        wrong_author["search_parameters"]["author_id"] = "wrong"
+        cases.append(wrong_author)
+        invalid_timestamp = deepcopy(self.response)
+        invalid_timestamp["search_metadata"]["created_at"] = "not-a-date"
+        cases.append(invalid_timestamp)
+        for data in cases:
+            response = Mock(status_code=200)
+            response.json.return_value = data
+            with self.subTest(data=data), patch.object(
+                publications.requests, "get", return_value=response
             ), self.assertRaises(ValueError):
-                publications.fetch_apify_scholar_stats("test-key")
+                publications.fetch_google_scholar_stats()
 
-    def test_does_not_retry_uncertain_actor_run(self):
-        with patch.object(publications.urllib.request, "urlopen", side_effect=URLError("timeout")) as request:
-            with self.assertRaises(ValueError):
-                publications.fetch_apify_scholar_stats("test-key")
-        request.assert_called_once()
+    def test_reports_http_errors_without_retrying_or_disclosing_key(self):
+        for status in (401, 429, 500):
+            response = Mock(status_code=status)
+            with self.subTest(status=status), patch.object(
+                publications.requests, "get", return_value=response
+            ) as request, self.assertRaisesRegex(RuntimeError, f"HTTP {status}"):
+                publications.fetch_google_scholar_stats()
+            request.assert_called_once()
 
-    def test_does_not_expose_key_in_http_errors(self):
-        error = HTTPError("https://api.apify.com", 401, "secret-value", {}, None)
-        with patch.object(publications.urllib.request, "urlopen", side_effect=error):
-            with self.assertRaises(ValueError) as caught:
-                publications.fetch_apify_scholar_stats("secret-value")
-        self.assertEqual(str(caught.exception), "Apify returned HTTP 401")
-        self.assertNotIn("secret-value", str(caught.exception))
-
-    def test_falls_back_to_direct_fetch(self):
-        stats = {"citationCount": 501, "hIndex": 11, "i10Index": 11}
-        with patch.dict(os.environ, {"APIFY_TOKEN": "test-key"}), \
-             patch.object(publications, "fetch_apify_scholar_stats", side_effect=ValueError("API unavailable")), \
-             patch.object(publications, "fetch_google_scholar_stats", return_value=stats):
-            self.assertEqual(publications.fetch_scholar_with_fallback(), stats)
+    def test_reports_missing_key_and_sanitizes_errors(self):
+        with patch.dict(publications.os.environ, {"SERPAPI_API_KEY": ""}), \
+             patch.object(publications.requests, "get") as request, \
+             self.assertRaisesRegex(RuntimeError, "SERPAPI_API_KEY is not configured"):
+            publications.fetch_google_scholar_stats()
+        request.assert_not_called()
+        with patch.object(publications.requests, "get", side_effect=requests.Timeout("test-key")), \
+             self.assertRaises(RuntimeError) as caught:
+            publications.fetch_google_scholar_stats()
+        self.assertNotIn("test-key", str(caught.exception))
+        response = Mock(status_code=200)
+        response.json.return_value = {"error": "test-key"}
+        with patch.object(publications.requests, "get", return_value=response), \
+             self.assertRaises(RuntimeError) as caught:
+            publications.fetch_google_scholar_stats()
+        self.assertNotIn("test-key", str(caught.exception))
 
 
 class RefreshTests(unittest.TestCase):
@@ -75,6 +117,8 @@ class RefreshTests(unittest.TestCase):
             "stats": {
                 "paperCount": 1, "citationCount": 496, "hIndex": 11, "i10Index": 11,
                 "source": "Google Scholar", "lastUpdated": "2026-11-26T00:00:00+00:00",
+                "recent": {"citationCount": 300, "hIndex": 8, "i10Index": 8},
+                "recentPeriod": "Since 2021",
             },
         }
         for path in self.paths:
@@ -90,7 +134,7 @@ class RefreshTests(unittest.TestCase):
 
     def test_scholar_refreshes_independently_when_semantic_fails(self):
         with patch.object(publications, "fetch_publications", side_effect=URLError("unavailable")), \
-             patch.object(publications, "fetch_scholar_with_fallback", return_value={
+             patch.object(publications, "fetch_google_scholar_stats", return_value={
                  "citationCount": 501, "hIndex": 11, "i10Index": 11,
              }), redirect_stdout(io.StringIO()):
             self.assertFalse(publications.refresh())
@@ -103,30 +147,32 @@ class RefreshTests(unittest.TestCase):
     def test_preserves_scholar_snapshot_and_reports_failure(self):
         with patch.object(publications, "fetch_publications", return_value=[
                  {"title": "Updated paper", "year": 2026, "externalIds": None},
-             ]), patch.object(publications, "fetch_author_stats", return_value={
-                 "paperCount": 1, "citationCount": 1, "hIndex": 1,
-             }), \
-             patch.object(publications, "fetch_scholar_with_fallback", side_effect=URLError("unavailable")), \
+             ]), \
+             patch.object(publications, "fetch_google_scholar_stats", side_effect=RuntimeError("unavailable")), \
              redirect_stdout(io.StringIO()):
             self.assertFalse(publications.refresh())
         cache = self.read_cache()
         self.assertEqual(cache["papers"][0]["title"], "Updated paper")
         self.assertEqual(cache["stats"]["citationCount"], 496)
         self.assertEqual(cache["stats"]["lastUpdated"], self.cache["stats"]["lastUpdated"])
+        self.assertEqual(cache["stats"]["recent"], self.cache["stats"]["recent"])
+        self.assertEqual(cache["stats"]["recentPeriod"], self.cache["stats"]["recentPeriod"])
         self.assertEqual(cache["stats"]["source"], "Google Scholar (last successful snapshot)")
 
     def test_semantic_stats_are_not_mislabeled_as_google_scholar(self):
         self.cache["stats"]["source"] = "Semantic Scholar"
         Path(self.paths[0]).write_text(json.dumps(self.cache))
-        self.assertIsNone(publications.load_cached_google_stats())
+        with patch.object(publications, "fetch_publications", return_value=[]), \
+             patch.object(publications, "fetch_google_scholar_stats", side_effect=ValueError("blocked")), \
+             redirect_stdout(io.StringIO()):
+            self.assertFalse(publications.refresh())
+        self.assertEqual(self.read_cache()["stats"]["source"], "Semantic Scholar")
 
     def test_successful_refresh_keeps_provider_timestamp(self):
         fetched_at = datetime.now(timezone.utc).isoformat()
         with patch.object(publications, "fetch_publications", return_value=[
                  {"title": "Updated paper", "year": 2026, "externalIds": None},
-             ]), patch.object(publications, "fetch_author_stats", return_value={
-                 "paperCount": 1, "citationCount": 1, "hIndex": 1,
-             }), patch.object(publications, "fetch_scholar_with_fallback", return_value={
+             ]), patch.object(publications, "fetch_google_scholar_stats", return_value={
                  "citationCount": 501, "hIndex": 11, "i10Index": 11, "lastUpdated": fetched_at,
              }), redirect_stdout(io.StringIO()):
             self.assertTrue(publications.refresh())
@@ -136,10 +182,47 @@ class RefreshTests(unittest.TestCase):
 
     def test_preserves_cache_when_both_sources_fail(self):
         with patch.object(publications, "fetch_publications", side_effect=URLError("unavailable")), \
-             patch.object(publications, "fetch_scholar_with_fallback", side_effect=URLError("unavailable")), \
+             patch.object(publications, "fetch_google_scholar_stats", side_effect=RuntimeError("unavailable")), \
              redirect_stdout(io.StringIO()):
             self.assertFalse(publications.refresh())
         self.assertEqual(self.read_cache(), self.cache)
+
+    def test_scholar_only_preserves_cache_on_failure(self):
+        with patch.object(publications, "fetch_publications") as fetch_papers, \
+             patch.dict(publications.os.environ, {"SERPAPI_API_KEY": "test-key"}), \
+             patch.object(publications.requests, "get", return_value=Mock(
+                 status_code=429
+             )) as request, redirect_stdout(io.StringIO()) as output:
+            self.assertFalse(publications.refresh(refresh_publications=False))
+        fetch_papers.assert_not_called()
+        request.assert_called_once()
+        self.assertIn("HTTP 429", output.getvalue())
+        self.assertEqual(self.read_cache(), self.cache)
+
+    def test_scholar_only_updates_all_metrics_without_touching_publications(self):
+        stats = {
+            "citationCount": 501, "hIndex": 11, "i10Index": 12,
+            "recent": {"citationCount": 400, "hIndex": 9, "i10Index": 10},
+            "recentPeriod": "Since 2022", "lastUpdated": "2026-12-10T00:00:00+00:00",
+        }
+        with patch.object(publications, "fetch_publications") as fetch_papers, \
+             patch.object(publications, "fetch_google_scholar_stats", return_value=stats), \
+             redirect_stdout(io.StringIO()):
+            self.assertTrue(publications.refresh(refresh_publications=False))
+        fetch_papers.assert_not_called()
+        cache = self.read_cache()
+        self.assertEqual(cache["papers"], self.cache["papers"])
+        self.assertEqual(cache["last_updated"], self.cache["last_updated"])
+        for field, value in stats.items():
+            self.assertEqual(cache["stats"][field], value)
+
+    def test_publications_only_does_not_request_scholar(self):
+        with patch.object(publications, "fetch_publications", return_value=[]), \
+             patch.object(publications, "fetch_google_scholar_stats") as fetch_scholar, \
+             redirect_stdout(io.StringIO()):
+            self.assertTrue(publications.refresh(refresh_scholar=False))
+        fetch_scholar.assert_not_called()
+        self.assertEqual(self.read_cache()["stats"]["lastUpdated"], self.cache["stats"]["lastUpdated"])
 
 
 class SemanticScholarTests(unittest.TestCase):
@@ -151,10 +234,10 @@ class SemanticScholarTests(unittest.TestCase):
             self.assertEqual(publications.fetch_semantic_json("https://example.test"), {"data": []})
         sleep.assert_called_once_with(30)
 
-    def test_rejects_missing_author_stats(self):
+    def test_rejects_invalid_publication_list(self):
         with patch.object(publications, "fetch_semantic_json", return_value={"paperCount": 1}):
             with self.assertRaises(ValueError):
-                publications.fetch_author_stats()
+                publications.fetch_publications()
 
 
 if __name__ == "__main__":

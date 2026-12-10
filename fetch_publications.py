@@ -5,6 +5,7 @@ Run this script to refresh publications data.
 Usage: python3 fetch_publications.py
 """
 
+import argparse
 import urllib.request
 import json
 import os
@@ -15,77 +16,19 @@ import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 
+import requests
+
 AUTHOR_ID = "3227042"  # Aryabrata Basu on Semantic Scholar
 REPOSITORY_ROOT = os.path.dirname(__file__)
+if os.path.basename(REPOSITORY_ROOT) == "docs":
+    REPOSITORY_ROOT = os.path.dirname(REPOSITORY_ROOT)
 CACHE_FILES = (
     os.path.join(REPOSITORY_ROOT, "publications_cache.json"),
     os.path.join(REPOSITORY_ROOT, "docs", "publications_cache.json"),
 )
-AUTHOR_PROFILE_URL = f"https://www.semanticscholar.org/author/Aryabrata-Basu/{AUTHOR_ID}"
-SCHOLAR_PROFILE_URL = "https://scholar.google.com/citations?user=ZOgedfAAAAAJ&hl=en"
 SCHOLAR_AUTHOR_ID = "ZOgedfAAAAAJ"
-APIFY_URL = (
-    "https://api.apify.com/v2/actors/s-r~google-scholar-author-metrics/"
-    "run-sync-get-dataset-items?timeout=180&maxTotalChargeUsd=0.02"
-)
-
-
-def fetch_apify_scholar_stats(api_key):
-    payload = json.dumps({
-        "author_ids": [SCHOLAR_AUTHOR_ID],
-        "include_publications": False,
-        "include_coauthors": False,
-        "hl": "en",
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        APIFY_URL,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-    )
-    req.add_unredirected_header("Authorization", f"Bearer {api_key}")
-    try:
-        with urllib.request.urlopen(req, timeout=190) as resp:
-            data = json.load(resp)
-    except HTTPError as error:
-        raise ValueError(f"Apify returned HTTP {error.code}") from None
-    except (URLError, TimeoutError, OSError):
-        raise ValueError("Apify request failed or timed out") from None
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        raise ValueError("Apify returned invalid JSON") from None
-
-    if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
-        raise ValueError("Apify returned no valid author metrics")
-    row = data[0]
-    if row.get("author_id") != SCHOLAR_AUTHOR_ID:
-        raise ValueError("Apify returned metrics for an unexpected author")
-    for field in ("citations_all", "h_index_all", "i10_index_all"):
-        if type(row.get(field)) is not int or row[field] < 0:
-            raise ValueError(f"Apify returned an invalid {field} metric")
-    try:
-        fetched_at = datetime.fromisoformat(row["fetched_at"].replace("Z", "+00:00"))
-        age_seconds = (datetime.now(timezone.utc) - fetched_at).total_seconds()
-        if not -300 <= age_seconds <= 86400:
-            raise ValueError
-    except (KeyError, AttributeError, TypeError, ValueError):
-        raise ValueError("Apify returned an invalid or stale fetch timestamp") from None
-    return {
-        "citationCount": row["citations_all"],
-        "hIndex": row["h_index_all"],
-        "i10Index": row["i10_index_all"],
-        "lastUpdated": fetched_at.isoformat(),
-    }
-
-
-def fetch_scholar_with_fallback():
-    api_key = os.environ.get("APIFY_TOKEN")
-    if api_key:
-        try:
-            return fetch_apify_scholar_stats(api_key)
-        except ValueError as error:
-            print(f"::warning::{error}; trying direct Google Scholar access.")
-    else:
-        print("::warning::APIFY_TOKEN is not configured; trying direct Google Scholar access.")
-    return fetch_google_scholar_stats()
+SCHOLAR_PROFILE_URL = f"https://scholar.google.com/citations?user={SCHOLAR_AUTHOR_ID}&hl=en"
+SCHOLAR_SOURCE = "Google Scholar via SerpAPI"
 
 
 def fetch_semantic_json(url):
@@ -120,63 +63,87 @@ def fetch_publications():
         raise ValueError("Semantic Scholar returned an invalid publication")
     return data["data"]
 
-def fetch_author_stats():
-    url = (
-        f"https://api.semanticscholar.org/graph/v1/author/{AUTHOR_ID}"
-        f"?fields=paperCount,citationCount,hIndex"
-    )
-    data = fetch_semantic_json(url)
-    if not isinstance(data, dict):
-        raise ValueError("Semantic Scholar returned invalid author statistics")
-    for field in ("paperCount", "citationCount", "hIndex"):
-        if type(data.get(field)) is not int or data[field] < 0:
-            raise ValueError(f"Semantic Scholar returned an invalid {field}")
-    return {field: data[field] for field in ("paperCount", "citationCount", "hIndex")}
-
 def fetch_google_scholar_stats():
-    last_error = None
-    for attempt in range(3):
-        try:
-            req = urllib.request.Request(
-                SCHOLAR_PROFILE_URL,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (compatible; publication-metrics-updater/1.0)",
-                    "Accept-Language": "en-US,en;q=0.9",
-                },
-            )
-            resp = urllib.request.urlopen(req, timeout=20)
-            html = resp.read().decode("utf-8", "ignore")
-            table_match = re.search(r'<table id="gsc_rsb_st".*?</table>', html, re.DOTALL)
-            if not table_match:
-                raise ValueError("Google Scholar stats table was not found in the profile page")
-            table = table_match.group(0)
+    api_key = os.environ.get("SERPAPI_API_KEY")
+    if not api_key:
+        raise RuntimeError("SERPAPI_API_KEY is not configured")
+    try:
+        response = requests.get(
+            "https://serpapi.com/search.json",
+            params={
+                "engine": "google_scholar_author",
+                "author_id": SCHOLAR_AUTHOR_ID,
+                "hl": "en",
+                "api_key": api_key,
+            },
+            timeout=60,
+            allow_redirects=False,
+        )
+    except requests.RequestException:
+        raise RuntimeError("SerpAPI request failed or timed out") from None
+    if not 200 <= response.status_code < 300:
+        raise RuntimeError(f"SerpAPI returned HTTP {response.status_code}")
+    try:
+        data = response.json()
+    except ValueError:
+        raise RuntimeError("SerpAPI returned invalid JSON") from None
+    if not isinstance(data, dict) or data.get("error"):
+        raise RuntimeError("SerpAPI returned an error; check the API key and quota")
 
-            def extract_metric(label):
-                pattern = (
-                    r'<tr>\s*<td class="gsc_rsb_sc1">.*?'
-                    + re.escape(label)
-                    + r'.*?</td>\s*<td class="gsc_rsb_std">\s*([0-9,]+)\s*</td>'
-                )
-                match = re.search(pattern, table, re.DOTALL)
-                if not match:
-                    raise ValueError(f"Could not parse Google Scholar metric: {label}")
-                return int(match.group(1).replace(",", ""))
+    metadata = data.get("search_metadata")
+    parameters = data.get("search_parameters")
+    if not isinstance(metadata, dict) or metadata.get("status") != "Success":
+        raise ValueError("SerpAPI returned an unsuccessful search")
+    if not isinstance(parameters, dict) or (
+        parameters.get("engine") != "google_scholar_author"
+        or parameters.get("author_id") != SCHOLAR_AUTHOR_ID
+    ):
+        raise ValueError("SerpAPI returned results for an unexpected search")
+    try:
+        created_at = metadata["created_at"].replace(" UTC", "+00:00").replace("Z", "+00:00")
+        fetched_at = datetime.fromisoformat(created_at)
+        if fetched_at.tzinfo is None or fetched_at > datetime.now(timezone.utc):
+            raise ValueError
+    except (KeyError, AttributeError, TypeError, ValueError):
+        raise ValueError("SerpAPI returned an invalid search timestamp") from None
 
-            return {
-                "citationCount": extract_metric("Citations"),
-                "hIndex": extract_metric("h-index"),
-                "i10Index": extract_metric("i10-index"),
-            }
-        except (HTTPError, URLError, TimeoutError, ValueError) as error:
-            last_error = error
-            if attempt < 2:
-                time.sleep(2 ** attempt)
-    raise last_error
+    cited_by = data.get("cited_by")
+    table = cited_by.get("table") if isinstance(cited_by, dict) else None
+    if not isinstance(table, list):
+        raise ValueError("SerpAPI returned no Google Scholar citation table")
+    names = {"citations": "citationCount", "h_index": "hIndex", "i10_index": "i10Index"}
+    all_time, recent = {}, {}
+    recent_period = None
+    for row in table:
+        if not isinstance(row, dict):
+            raise ValueError("SerpAPI returned an invalid citation table row")
+        labels = set(row) & set(names)
+        if not labels:
+            continue
+        if len(labels) != 1:
+            raise ValueError("SerpAPI returned an invalid citation table row")
+        label = labels.pop()
+        metric = row[label]
+        if not isinstance(metric, dict) or names[label] in all_time:
+            raise ValueError(f"SerpAPI returned an invalid {label} metric")
+        periods = [key for key in metric if isinstance(key, str) and re.fullmatch(r"since_[0-9]{4}", key)]
+        if len(periods) != 1 or (recent_period is not None and recent_period != periods[0]):
+            raise ValueError("SerpAPI returned an inconsistent recent period")
+        recent_period = periods[0]
+        values = (metric.get("all"), metric[recent_period])
+        if not all(type(value) is int and value >= 0 for value in values):
+            raise ValueError(f"SerpAPI returned invalid {label} values")
+        all_time[names[label]], recent[names[label]] = values
+    if set(all_time) != set(names.values()):
+        raise ValueError("SerpAPI returned incomplete Google Scholar metrics")
+    return {
+        **all_time,
+        "recent": recent,
+        "recentPeriod": f"Since {recent_period[6:]}",
+        "lastUpdated": fetched_at.isoformat(),
+    }
 
-def compute_i10_index(papers):
-    return sum(1 for paper in papers if int(paper.get("citations") or 0) >= 10)
-
-def load_cached_google_stats():
+def load_cached_stats():
     try:
         with open(CACHE_FILES[0]) as cache_file:
             stats = json.load(cache_file).get("stats", {})
@@ -184,13 +151,13 @@ def load_cached_google_stats():
         return None
 
     required_fields = ("citationCount", "hIndex", "i10Index", "lastUpdated")
-    if not str(stats.get("source", "")).startswith("Google Scholar"):
+    if not isinstance(stats, dict) or not stats.get("source"):
         return None
     if not all(field in stats for field in required_fields):
         return None
     return stats
 
-def build_cache(papers, author_stats, scholar_stats, cached_google_stats):
+def build_cache(papers, scholar_stats, cached_stats, scholar_failed=False):
     # Clean and sort papers by year descending
     cleaned = []
     for p in papers:
@@ -223,38 +190,25 @@ def build_cache(papers, author_stats, scholar_stats, cached_google_stats):
         })
 
     cleaned.sort(key=lambda x: x["year"], reverse=True)
-    i10_index = compute_i10_index(cleaned)
     last_updated = datetime.now(timezone.utc).isoformat()
     if scholar_stats:
         stats = {
-            "paperCount": author_stats["paperCount"],
-            "citationCount": int(scholar_stats["citationCount"]),
-            "hIndex": int(scholar_stats["hIndex"]),
-            "i10Index": int(scholar_stats["i10Index"]),
-            "source": "Google Scholar",
+            "paperCount": len(cleaned),
+            **scholar_stats,
+            "source": SCHOLAR_SOURCE,
             "profileUrl": SCHOLAR_PROFILE_URL,
             "lastUpdated": scholar_stats.get("lastUpdated", last_updated),
         }
-    elif cached_google_stats:
+    elif cached_stats:
         stats = {
-            "paperCount": author_stats["paperCount"],
-            "citationCount": int(cached_google_stats["citationCount"]),
-            "hIndex": int(cached_google_stats["hIndex"]),
-            "i10Index": int(cached_google_stats["i10Index"]),
-            "source": "Google Scholar (last successful snapshot)",
-            "profileUrl": SCHOLAR_PROFILE_URL,
-            "lastUpdated": cached_google_stats["lastUpdated"],
+            **cached_stats,
+            "paperCount": len(cleaned),
         }
+        if (scholar_failed and str(stats["source"]).startswith("Google Scholar")
+                and not stats["source"].endswith("(last successful snapshot)")):
+            stats["source"] += " (last successful snapshot)"
     else:
-        stats = {
-            "paperCount": author_stats["paperCount"],
-            "citationCount": author_stats["citationCount"],
-            "hIndex": author_stats["hIndex"],
-            "i10Index": i10_index,
-            "source": "Semantic Scholar",
-            "profileUrl": AUTHOR_PROFILE_URL,
-            "lastUpdated": last_updated,
-        }
+        raise ValueError("No previous metrics are available to preserve")
 
     cache = {
         "last_updated": last_updated,
@@ -287,27 +241,30 @@ def write_cache(cache):
                 os.unlink(temporary_path)
             raise
 
-def refresh():
+def refresh(refresh_publications=True, refresh_scholar=True):
     failed = False
-    print("Fetching publications from Semantic Scholar...")
-    try:
-        papers = fetch_publications()
-        author_stats = fetch_author_stats()
-    except (HTTPError, URLError, TimeoutError, ValueError, KeyError, OSError) as error:
-        papers = author_stats = None
-        failed = True
-        print(f"::error::Semantic Scholar data could not be refreshed: {error}")
+    papers = scholar_stats = None
+    scholar_failed = False
+    if refresh_publications:
+        print("Fetching publications from Semantic Scholar...")
+        try:
+            papers = fetch_publications()
+        except (HTTPError, URLError, TimeoutError, ValueError, KeyError, OSError) as error:
+            papers = None
+            failed = True
+            print(f"::error::Semantic Scholar data could not be refreshed: {error}")
 
-    try:
-        scholar_stats = fetch_scholar_with_fallback()
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as error:
-        scholar_stats = None
-        failed = True
-        print(f"::error::Google Scholar metrics could not be refreshed: {error}")
+    if refresh_scholar:
+        print("Fetching Google Scholar metrics via SerpAPI...")
+        try:
+            scholar_stats = fetch_google_scholar_stats()
+        except (RuntimeError, ValueError, OSError) as error:
+            failed = True
+            scholar_failed = True
+            print(f"::error::Google Scholar metrics could not be refreshed: {error}")
 
-    if papers is not None and author_stats is not None:
-        cached_google_stats = load_cached_google_stats()
-        cache = build_cache(papers, author_stats, scholar_stats, cached_google_stats)
+    if papers is not None:
+        cache = build_cache(papers, scholar_stats, load_cached_stats(), scholar_failed)
     elif scholar_stats:
         try:
             with open(CACHE_FILES[0]) as cache_file:
@@ -316,7 +273,7 @@ def refresh():
                 raise ValueError("existing publication cache has an invalid structure")
             cache["stats"].update({
                 **scholar_stats,
-                "source": "Google Scholar",
+                "source": SCHOLAR_SOURCE,
                 "profileUrl": SCHOLAR_PROFILE_URL,
                 "lastUpdated": scholar_stats.get("lastUpdated", datetime.now(timezone.utc).isoformat()),
             })
@@ -340,8 +297,13 @@ def refresh():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Refresh cached publication data and Google Scholar metrics.")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--publications-only", action="store_true", help="Refresh Semantic Scholar publications only.")
+    source.add_argument("--scholar-only", action="store_true", help="Refresh Google Scholar metrics only.")
+    args = parser.parse_args()
     try:
-        if not refresh():
+        if not refresh(refresh_publications=not args.scholar_only, refresh_scholar=not args.publications_only):
             sys.exit(1)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"::error::Publication cache update failed: {error}", file=sys.stderr)

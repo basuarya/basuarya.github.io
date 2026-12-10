@@ -22,11 +22,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install dependencies
+        run: python3 -m pip install -r requirements.txt
+
       - name: Fetch publication data and metrics
         id: fetch
         continue-on-error: true
         env:
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
         run: python3 fetch_publications.py
 
       - name: Commit refreshed cache
