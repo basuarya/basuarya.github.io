@@ -16,7 +16,7 @@ format:
     <li class="grant-summary__item"><strong>PI + collaborative</strong><span>Research leadership</span></li>
   </ul>
 
-  <p class="grants-page__source">This portfolio reflects the grants and sponsored research activities documented in the <a href="dossier/CV_Aryabrata_Basu_UALR.pdf" target="_blank" rel="noopener noreferrer">curriculum vitae (PDF)</a>. Proposal statuses reflect the CV and may have changed since it was updated.</p>
+  <p class="grants-page__source">This portfolio reflects the grants and sponsored research activities documented in the <a href="dossier/CV_Aryabrata_Basu_UALR.pdf" target="_blank" rel="noopener noreferrer">curriculum vitae (PDF)</a>. Proposal statuses may have changed since the CV was updated.</p>
 
 ## Funded Awards
 
@@ -70,39 +70,39 @@ format:
 
 ## Active Proposal Portfolio
 
-<p class="grant-section-note">These entries are proposals, not funded awards. Statuses are as stated in the CV; some are unspecified or tied to a past date.</p>
+<p class="grant-section-note">These entries are proposals, not funded awards.</p>
 
 <div class="grant-list grant-list--proposals">
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Edge Intelligence and Immersive Infrastructure</span><span class="grant-status">Proposal</span></div>
+    <div class="grant-card__topline"><span>Edge Intelligence and Immersive Infrastructure</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>NSF TTP-T: Edge-native Multi-user Collaborative XR - From Theory to Middleware Development</h3>
     <dl class="grant-card__facts"><div><dt>Role</dt><dd>Co-Principal Investigator (UALR), with Lead PI Dr. Saptarshi Debroy (CUNY Hunter College)</dd></div></dl>
     <p><strong>Focus:</strong> Translating edge-native collaborative XR research into deployable middleware, with distributed computing, real-time synchronization, resource-aware orchestration, systems integration, and performance evaluation.</p>
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Secure XR Training and Quantum-Resilient Analytics</span><span class="grant-status">Proposal</span></div>
+    <div class="grant-card__topline"><span>Secure XR Training and Quantum-Resilient Analytics</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>NSF SaTC 2.0: RES: Secure Immersive Telemetry Fabrics for Privacy-Preserving and Quantum-Resilient Analytics</h3>
     <dl class="grant-card__facts"><div><dt>Role</dt><dd>Principal Investigator (UALR), with Co-PIs Phuong Tran, Abdelrahman Elfikky, and Mariofanna Milanova</dd></div></dl>
     <p><strong>Focus:</strong> Secure, privacy-preserving immersive behavioral telemetry, quantum-resilient security, data provenance, trustworthy analytics, and human-centered observability.</p>
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Edge Intelligence and Immersive Infrastructure</span><span class="grant-status">Proposal</span></div>
+    <div class="grant-card__topline"><span>Edge Intelligence and Immersive Infrastructure</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>NSF SaTC 2.0: RES: Toward a Resilient Edge-native Extended Reality Deployment</h3>
     <dl class="grant-card__facts"><div><dt>Role</dt><dd>Principal Investigator (UALR), with Lead PI Dr. Saptarshi Debroy (CUNY Hunter College)</dd></div></dl>
     <p><strong>Focus:</strong> Resilient edge-native XR architectures, distributed intelligence, adaptive resource management, network-aware computation, and system observability.</p>
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Cyber-Physical Agricultural Systems</span><span class="grant-status">Proposal</span></div>
+    <div class="grant-card__topline"><span>Cyber-Physical Agricultural Systems</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>NSF CPS-CIR: Cyber-Physical Feedback Loops for Water-Stress Sensing and Decision Support in Arkansas Row-Crop Systems</h3>
     <dl class="grant-card__facts"><div><dt>Role</dt><dd>Principal Investigator (UALR), with Co-PIs Swayamjit Ray and Shweta Dabetwar</dd></div></dl>
     <p><strong>Focus:</strong> Environmental sensing, computational modeling, AI-enabled analytics, and feedback for irrigation decisions and resilient row-crop production.</p>
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Quantum Computing and Space Systems</span><span class="grant-status">Proposal</span></div>
+    <div class="grant-card__topline"><span>Quantum Computing and Space Systems</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>Q-LUNAR: Quantum-Classical Co-Design for Risk-Aware Lunar Surface Traverse Planning</h3>
     <dl class="grant-card__facts">
       <div><dt>Sponsor</dt><dd>NASA Arkansas EPSCoR Research Infrastructure Development Quantum Computing Research Award (FY2027)</dd></div>
@@ -111,11 +111,11 @@ format:
       <div><dt>Cost share</dt><dd>$46,882; $91,879 total budgeted resources</dd></div>
       <div><dt>Project period</dt><dd>January 19, 2027 - January 18, 2028</dd></div>
     </dl>
-    <p><strong>CV status:</strong> Pending submission, with a December 9, 2026 deadline. <strong>Focus:</strong> Quantum-classical co-design, route-replacement reduction, terrain uncertainty modeling, and matched QAOA and classical benchmarking for lunar south-pole traverses.</p>
+    <p><strong>Focus:</strong> Quantum-classical co-design, route-replacement reduction, terrain uncertainty modeling, and matched QAOA and classical benchmarking for lunar south-pole traverses.</p>
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Advanced Air Mobility and Digital Twins</span><span class="grant-status">Proposal</span></div>
+    <div class="grant-card__topline"><span>Advanced Air Mobility and Digital Twins</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>A Three-Dimensional Planning Environment for Advanced Air Mobility Operations</h3>
     <dl class="grant-card__facts">
       <div><dt>Sponsor</dt><dd>NASA Arkansas EPSCoR Research Infrastructure Development Preparatory Program (FY2027)</dd></div>
@@ -124,7 +124,7 @@ format:
       <div><dt>UALR project costs</dt><dd>$30,000, including $15,000 institutional match</dd></div>
       <div><dt>Project period</dt><dd>January 19, 2027 - January 18, 2028</dd></div>
     </dl>
-    <p><strong>CV status:</strong> Finalized for submission December 9, 2026. <strong>Focus:</strong> 3D geospatial corridor modeling, FAA controlled airspace intersection analysis, and interactive flight replay for noise-aware Advanced Air Mobility operations.</p>
+    <p><strong>Focus:</strong> 3D geospatial corridor modeling, FAA controlled airspace intersection analysis, and interactive flight replay for noise-aware Advanced Air Mobility operations.</p>
   </article>
 
   <article class="grant-card grant-card--proposal">
@@ -147,7 +147,7 @@ format:
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Quantum and Nanotechnology Infrastructure</span><span class="grant-status grant-status--pending">Pending</span></div>
+    <div class="grant-card__topline"><span>Quantum and Nanotechnology Infrastructure</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>NSF NQNI: Arkansas Open-Access Quantum and Nanotechnology User Facility for Secure User Enablement, Digital Twin Workflows, and Workforce Development</h3>
     <dl class="grant-card__facts"><div><dt>Role</dt><dd>Co-Principal Investigator</dd></div></dl>
     <p><strong>Focus:</strong> Open-access nanotechnology and QISE user infrastructure, secure immersive user enablement, digital-twin onboarding, AI-enabled discovery workflows, workforce training, external-user support, and Mid-South regional research capacity.</p>
@@ -160,7 +160,7 @@ format:
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Secure XR Training and Evidence-Based Assessment</span><span class="grant-status grant-status--pending">Pending</span></div>
+    <div class="grant-card__topline"><span>Secure XR Training and Evidence-Based Assessment</span><span class="grant-status grant-status--pending">Under review</span></div>
     <h3>ORETTC / Y-12: SPECTRA - Secure Platform for Encrypted Content Transmission, Replay, and Analytics</h3>
     <dl class="grant-card__facts"><div><dt>Role</dt><dd>Principal Investigator</dd></div></dl>
     <p><strong>Focus:</strong> Secure real-time 3D mesh distribution, encrypted XR content streaming, distributed digital twin training, Unity-based immersive simulation, ELK telemetry ingestion, behavioral replay, usability analytics, after-action review, and evidence-based training assessment for national security, nuclear operations, cybersecurity, and emergency preparedness contexts.</p>
