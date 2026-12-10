@@ -1,10 +1,11 @@
 # Publication metrics refresh
 
-The daily GitHub Actions workflow refreshes the publication list from Semantic
-Scholar and the Google Scholar metrics through SerpAPI's Google Scholar Author
-API. It makes one SerpAPI request per run without automatic retries. SerpAPI's
+The GitHub Actions workflow runs every Monday at 04:23 UTC. It refreshes the
+publication list from Semantic Scholar and Google Scholar metrics through
+SerpAPI's Google Scholar Author API. It makes one SerpAPI request per run
+without automatic retries. SerpAPI's
 [free plan](https://serpapi.com/pricing) currently includes 250 searches per
-month; one daily request uses at most 31 searches per month before manual runs
+month; one weekly request uses at most 5 searches per month before manual runs
 or other usage. Check current pricing and your account's usage and renewal settings.
 SerpAPI may return a cached result up to one hour old; the site shows the search
 timestamp rather than treating retrieval time as a new search.

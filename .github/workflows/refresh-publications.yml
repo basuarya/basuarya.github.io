@@ -2,7 +2,7 @@ name: Refresh publication metrics
 
 on:
   schedule:
-    - cron: "23 4 * * *"
+    - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions:
