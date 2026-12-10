@@ -179,7 +179,7 @@ format:
   </article>
 
   <article class="grant-card grant-card--proposal">
-    <div class="grant-card__topline"><span>Society, Law, and Scientific Communication</span><span class="grant-status grant-status--preparation">In preparation</span></div>
+    <div class="grant-card__topline"><span>Society, Law, and Scientific Communication</span><span class="grant-status grant-status--pending">Pending</span></div>
     <h3>NSF Science of Science: Discovery, Communication, and Impact; NSF Law and Science: Spatially Queryable Crime Scene Simulation Platform</h3>
     <p><strong>Focus:</strong> Computational analysis of scientific discourse, scientific correspondence, communication media, forensic simulation, spatial querying, and law-science research infrastructure.</p>
   </article>
