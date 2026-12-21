@@ -1,20 +1,20 @@
 {
-  "last_updated": "2026-12-14T21:10:23.419761+00:00",
+  "last_updated": "2026-12-21T11:59:19.951209+00:00",
   "author": "Aryabrata Basu",
   "semantic_scholar_id": "3227042",
   "source_profile_url": "https://scholar.google.com/citations?user=ZOgedfAAAAAJ&hl=en",
   "stats": {
     "paperCount": 27,
-    "citationCount": 503,
+    "citationCount": 508,
     "hIndex": 11,
     "i10Index": 11,
     "recent": {
-      "citationCount": 311,
+      "citationCount": 315,
       "hIndex": 8,
       "i10Index": 4
     },
     "recentPeriod": "Since 2021",
-    "lastUpdated": "2026-12-14T21:10:22+00:00",
+    "lastUpdated": "2026-12-21T11:59:18+00:00",
     "source": "Google Scholar via SerpAPI",
     "profileUrl": "https://scholar.google.com/citations?user=ZOgedfAAAAAJ&hl=en"
   },
@@ -311,7 +311,7 @@
         "Amanda Marable",
         "Aryabrata Basu"
       ],
-      "citations": 74,
+      "citations": 75,
       "doi_url": "https://doi.org/10.1080/10810730.2015.1018597",
       "pdf_url": "",
       "pub_type": "Journal",
