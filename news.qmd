@@ -17,9 +17,7 @@ link-citations: true
 
 I am honored to have been appointed as a **Member-at-Large of the IEEE Visualization and Graphics Technical Community (VGTC) Executive Committee** for a three-year term through **December 2029**.
 
-This role supports international leadership and governance across visualization, computer graphics, virtual reality, and augmented reality, including flagship venues such as IEEE VR, IEEE VIS, and IEEE ISMAR.
-
-I look forward to serving this community while representing the **University of Arkansas at Little Rock** and the **UA Little Rock Donaghey College of STEM**.
+I look forward to serving this community and representing the **University of Arkansas at Little Rock** and the **UA Little Rock Donaghey College of STEM**.
 
 Read the announcement post on LinkedIn: [IEEE VGTC Executive Committee appointment](https://www.linkedin.com/posts/arya-basu-ph-d-11796b36_ieee-vgtc-virtualreality-share-7541220951259172864-_R8b/).
 :::
